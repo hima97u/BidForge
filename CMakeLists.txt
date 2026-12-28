@@ -1,0 +1,10 @@
+cmake_minimum_required(VERSION 3.20)
+
+project(BidForge VERSION 0.1.0 LANGUAGES CXX)
+
+add_executable(BidForge
+    src/main.cpp
+)
+
+target_compile_features(BidForge PRIVATE cxx_std_20)
+set_target_properties(BidForge PROPERTIES CXX_EXTENSIONS OFF)
