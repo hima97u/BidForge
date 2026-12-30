@@ -108,3 +108,87 @@ TEST(BidForgeTests, DuplicateActiveIdIsIgnored)
     EXPECT_EQ(infos.getBids().front().quantity_, 10u);
     EXPECT_TRUE(infos.getAsks().empty());
 }
+
+TEST(BidForgeTests, MarketBuyConsumesBestAsksFirstAtRestingPrices)
+{
+    BidForge book;
+    book.addOrder(std::make_shared<Order>(1, Side::Sell, 100, 5, OrderType::GoodTillCancel));
+    book.addOrder(std::make_shared<Order>(2, Side::Sell, 101, 5, OrderType::GoodTillCancel));
+
+    const Trades trades = book.addOrder(
+        std::make_shared<Order>(3, Side::Buy, 0, 8, OrderType::Market));
+    const OrderBookLevelInfos infos = book.getOrderInfos();
+
+    ASSERT_EQ(trades.size(), 2u);
+    EXPECT_EQ(trades[0].getAskTrade().price_, 100);
+    EXPECT_EQ(trades[0].getBidTrade().price_, 100);
+    EXPECT_EQ(trades[0].getBidTrade().quantity_, 5u);
+    EXPECT_EQ(trades[1].getAskTrade().price_, 101);
+    EXPECT_EQ(trades[1].getBidTrade().price_, 101);
+    EXPECT_EQ(trades[1].getBidTrade().quantity_, 3u);
+    EXPECT_EQ(book.size(), 1u);
+    ASSERT_EQ(infos.getAsks().size(), 1u);
+    EXPECT_EQ(infos.getAsks().front().price_, 101);
+    EXPECT_EQ(infos.getAsks().front().quantity_, 2u);
+}
+
+TEST(BidForgeTests, MarketSellConsumesBestBidsFirstAtRestingPrices)
+{
+    BidForge book;
+    book.addOrder(std::make_shared<Order>(1, Side::Buy, 101, 5, OrderType::GoodTillCancel));
+    book.addOrder(std::make_shared<Order>(2, Side::Buy, 100, 5, OrderType::GoodTillCancel));
+
+    const Trades trades = book.addOrder(
+        std::make_shared<Order>(3, Side::Sell, 0, 8, OrderType::Market));
+    const OrderBookLevelInfos infos = book.getOrderInfos();
+
+    ASSERT_EQ(trades.size(), 2u);
+    EXPECT_EQ(trades[0].getBidTrade().price_, 101);
+    EXPECT_EQ(trades[0].getAskTrade().price_, 101);
+    EXPECT_EQ(trades[0].getAskTrade().quantity_, 5u);
+    EXPECT_EQ(trades[1].getBidTrade().price_, 100);
+    EXPECT_EQ(trades[1].getAskTrade().price_, 100);
+    EXPECT_EQ(trades[1].getAskTrade().quantity_, 3u);
+    EXPECT_EQ(book.size(), 1u);
+    ASSERT_EQ(infos.getBids().size(), 1u);
+    EXPECT_EQ(infos.getBids().front().price_, 100);
+    EXPECT_EQ(infos.getBids().front().quantity_, 2u);
+}
+
+TEST(BidForgeTests, MarketOrdersDoNothingWhenOppositeSideIsEmpty)
+{
+    BidForge buyBook;
+    buyBook.addOrder(std::make_shared<Order>(1, Side::Buy, 100, 5, OrderType::GoodTillCancel));
+    const Trades marketBuyTrades = buyBook.addOrder(
+        std::make_shared<Order>(2, Side::Buy, 0, 5, OrderType::Market));
+
+    BidForge sellBook;
+    sellBook.addOrder(std::make_shared<Order>(3, Side::Sell, 100, 5, OrderType::GoodTillCancel));
+    const Trades marketSellTrades = sellBook.addOrder(
+        std::make_shared<Order>(4, Side::Sell, 0, 5, OrderType::Market));
+
+    EXPECT_TRUE(marketBuyTrades.empty());
+    EXPECT_EQ(buyBook.size(), 1u);
+    EXPECT_TRUE(buyBook.getOrderInfos().getAsks().empty());
+    EXPECT_TRUE(marketSellTrades.empty());
+    EXPECT_EQ(sellBook.size(), 1u);
+    EXPECT_TRUE(sellBook.getOrderInfos().getBids().empty());
+}
+
+TEST(BidForgeTests, MarketOrderLargerThanBookDropsUnfilledQuantity)
+{
+    BidForge book;
+    book.addOrder(std::make_shared<Order>(1, Side::Sell, 100, 5, OrderType::GoodTillCancel));
+    book.addOrder(std::make_shared<Order>(2, Side::Sell, 101, 5, OrderType::GoodTillCancel));
+
+    const Trades trades = book.addOrder(
+        std::make_shared<Order>(3, Side::Buy, 0, 12, OrderType::Market));
+    const OrderBookLevelInfos infos = book.getOrderInfos();
+
+    ASSERT_EQ(trades.size(), 2u);
+    EXPECT_EQ(trades[0].getBidTrade().quantity_, 5u);
+    EXPECT_EQ(trades[1].getBidTrade().quantity_, 5u);
+    EXPECT_EQ(book.size(), 0u);
+    EXPECT_TRUE(infos.getBids().empty());
+    EXPECT_TRUE(infos.getAsks().empty());
+}

@@ -12,7 +12,8 @@
 enum class OrderType
 {
     GoodTillCancel,
-    FillAndKill
+    FillAndKill,
+    Market
 };
 
 enum class Side
@@ -124,7 +125,7 @@ private:
     std::map<Price, OrderPointers, std::less<Price>> asks_;
     std::unordered_map<OrderId, OrderEntry> orders_;
 
-    bool canMatch(Side side, Price price) const;
+    bool canMatch(Side side, Price price, OrderType orderType) const;
     Trades MatchOrders(const OrderPointer& incomingOrder);
 
 public:

@@ -120,13 +120,18 @@ const TradeInfo& Trade::getAskTrade() const
     return askTrade_;
 }
 
-bool BidForge::canMatch(Side side, Price price) const
+bool BidForge::canMatch(Side side, Price price, OrderType orderType) const
 {
     if (side == Side::Buy)
     {
         if (asks_.empty())
         {
             return false;
+        }
+
+        if (orderType == OrderType::Market)
+        {
+            return true;
         }
 
         const auto& bestAsk = *asks_.begin();
@@ -138,6 +143,11 @@ bool BidForge::canMatch(Side side, Price price) const
         if (bids_.empty())
         {
             return false;
+        }
+
+        if (orderType == OrderType::Market)
+        {
+            return true;
         }
 
         const auto& bestBid = *bids_.begin();
@@ -152,7 +162,10 @@ Trades BidForge::MatchOrders(const OrderPointer& incomingOrder)
     Trades trades;
 
     while (incomingOrder->getRemainingQuantity() > 0 &&
-           canMatch(incomingOrder->getSide(), incomingOrder->getPrice()))
+           canMatch(
+               incomingOrder->getSide(),
+               incomingOrder->getPrice(),
+               incomingOrder->getOrderType()))
     {
         const bool incomingIsBuy = incomingOrder->getSide() == Side::Buy;
         OrderPointers* restingOrders = nullptr;
@@ -217,13 +230,15 @@ Trades BidForge::addOrder(OrderPointer order)
     }
 
     const bool fillAndKill = order->getOrderType() == OrderType::FillAndKill;
-    if (fillAndKill && !canMatch(order->getSide(), order->getPrice()))
+    const bool market = order->getOrderType() == OrderType::Market;
+    if (fillAndKill &&
+        !canMatch(order->getSide(), order->getPrice(), order->getOrderType()))
     {
         return {};
     }
 
     Trades trades = MatchOrders(order);
-    if (!fillAndKill && order->getRemainingQuantity() > 0)
+    if (!fillAndKill && !market && order->getRemainingQuantity() > 0)
     {
         if (order->getSide() == Side::Buy)
         {
