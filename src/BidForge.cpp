@@ -71,6 +71,11 @@ void Order::fill(Quantity quantity)
     remainingQuantity_ -= quantity;
 }
 
+void Order::setRemainingQuantity(Quantity quantity)
+{
+    remainingQuantity_ = quantity;
+}
+
 OrderModify::OrderModify(OrderId order_id, Price new_price, Side new_side, Quantity new_quantity)
 {
     this->order_id_ = order_id;
@@ -360,7 +365,22 @@ Trades BidForge::modifyOrder(const OrderModify& orderModify)
         return {};
     }
 
-    const OrderType orderType = orderIt->second.order_->getOrderType();
+    const OrderPointer order = orderIt->second.order_;
+    if (orderModify.getNewQuantity() == 0)
+    {
+        cancelOrder(orderModify.getOrderId());
+        return {};
+    }
+
+    if (orderModify.getNewSide() == order->getSide() &&
+        orderModify.getNewPrice() == order->getPrice() &&
+        orderModify.getNewQuantity() <= order->getRemainingQuantity())
+    {
+        order->setRemainingQuantity(orderModify.getNewQuantity());
+        return {};
+    }
+
+    const OrderType orderType = order->getOrderType();
     cancelOrder(orderModify.getOrderId());
     return addOrder(orderModify.ToOrderPointer(orderType));
 }

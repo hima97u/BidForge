@@ -282,3 +282,93 @@ TEST(BidForgeTests, FillOrKillSellChecksLiquidityWithinLimitBeforeMatching)
     EXPECT_EQ(afterLimitReject.getBids()[0].quantity_, 5u);
     EXPECT_EQ(afterLimitReject.getBids()[1].quantity_, 5u);
 }
+
+TEST(BidForgeTests, ReducingOrderQuantityKeepsItsQueuePosition)
+{
+    BidForge book;
+    book.addOrder(std::make_shared<Order>(1, Side::Buy, 100, 10, OrderType::GoodTillCancel));
+    book.addOrder(std::make_shared<Order>(2, Side::Buy, 100, 10, OrderType::GoodTillCancel));
+
+    book.modifyOrder(OrderModify(1, 100, Side::Buy, 4));
+    const Trades trades = book.addOrder(
+        std::make_shared<Order>(3, Side::Sell, 100, 4, OrderType::GoodTillCancel));
+
+    ASSERT_EQ(trades.size(), 1u);
+    EXPECT_EQ(trades.front().getBidTrade().order_id_, 1u);
+    EXPECT_EQ(trades.front().getBidTrade().quantity_, 4u);
+    const OrderBookLevelInfos infos = book.getOrderInfos();
+    ASSERT_EQ(infos.getBids().size(), 1u);
+    EXPECT_EQ(infos.getBids().front().quantity_, 10u);
+}
+
+TEST(BidForgeTests, IncreasingOrderQuantityMovesItToBackOfQueue)
+{
+    BidForge book;
+    book.addOrder(std::make_shared<Order>(1, Side::Buy, 100, 10, OrderType::GoodTillCancel));
+    book.addOrder(std::make_shared<Order>(2, Side::Buy, 100, 10, OrderType::GoodTillCancel));
+
+    book.modifyOrder(OrderModify(1, 100, Side::Buy, 12));
+    const Trades trades = book.addOrder(
+        std::make_shared<Order>(3, Side::Sell, 100, 4, OrderType::GoodTillCancel));
+
+    ASSERT_EQ(trades.size(), 1u);
+    EXPECT_EQ(trades.front().getBidTrade().order_id_, 2u);
+    EXPECT_EQ(trades.front().getBidTrade().quantity_, 4u);
+    const OrderBookLevelInfos infos = book.getOrderInfos();
+    ASSERT_EQ(infos.getBids().size(), 1u);
+    EXPECT_EQ(infos.getBids().front().quantity_, 18u);
+}
+
+TEST(BidForgeTests, ZeroQuantityModificationCancelsOnlyThatOrder)
+{
+    BidForge book;
+    book.addOrder(std::make_shared<Order>(1, Side::Buy, 100, 10, OrderType::GoodTillCancel));
+    book.addOrder(std::make_shared<Order>(2, Side::Buy, 100, 10, OrderType::GoodTillCancel));
+
+    book.modifyOrder(OrderModify(1, 100, Side::Buy, 0));
+    const OrderBookLevelInfos infos = book.getOrderInfos();
+
+    EXPECT_EQ(book.size(), 1u);
+    ASSERT_EQ(infos.getBids().size(), 1u);
+    EXPECT_EQ(infos.getBids().front().quantity_, 10u);
+}
+
+TEST(BidForgeTests, ReducingPartiallyFilledOrderSetsNewRemainingQuantity)
+{
+    BidForge book;
+    book.addOrder(std::make_shared<Order>(1, Side::Buy, 100, 10, OrderType::GoodTillCancel));
+    book.addOrder(std::make_shared<Order>(2, Side::Buy, 100, 10, OrderType::GoodTillCancel));
+    book.addOrder(std::make_shared<Order>(3, Side::Sell, 100, 4, OrderType::GoodTillCancel));
+
+    book.modifyOrder(OrderModify(1, 100, Side::Buy, 3));
+    const OrderBookLevelInfos reducedInfos = book.getOrderInfos();
+    ASSERT_EQ(reducedInfos.getBids().size(), 1u);
+    EXPECT_EQ(reducedInfos.getBids().front().quantity_, 13u);
+
+    const Trades trades = book.addOrder(
+        std::make_shared<Order>(4, Side::Sell, 100, 4, OrderType::GoodTillCancel));
+
+    ASSERT_EQ(trades.size(), 2u);
+    EXPECT_EQ(trades[0].getBidTrade().order_id_, 1u);
+    EXPECT_EQ(trades[0].getBidTrade().quantity_, 3u);
+    EXPECT_EQ(trades[1].getBidTrade().order_id_, 2u);
+    EXPECT_EQ(trades[1].getBidTrade().quantity_, 1u);
+    const OrderBookLevelInfos afterTrades = book.getOrderInfos();
+    ASSERT_EQ(afterTrades.getBids().size(), 1u);
+    EXPECT_EQ(afterTrades.getBids().front().quantity_, 9u);
+}
+
+TEST(BidForgeTests, ModifyingUnknownOrderDoesNothing)
+{
+    BidForge book;
+    book.addOrder(std::make_shared<Order>(1, Side::Buy, 100, 10, OrderType::GoodTillCancel));
+
+    const Trades trades = book.modifyOrder(OrderModify(999, 101, Side::Buy, 5));
+    const OrderBookLevelInfos infos = book.getOrderInfos();
+
+    EXPECT_TRUE(trades.empty());
+    EXPECT_EQ(book.size(), 1u);
+    ASSERT_EQ(infos.getBids().size(), 1u);
+    EXPECT_EQ(infos.getBids().front().price_, 100);
+    EXPECT_EQ(infos.getBids().front().quantity_, 10u);
+}
