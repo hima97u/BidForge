@@ -2,9 +2,18 @@ cmake_minimum_required(VERSION 3.20)
 
 project(BidForge VERSION 0.1.0 LANGUAGES CXX)
 
+add_library(BidForgeCore
+    src/BidForge.cpp
+)
+
+target_include_directories(BidForgeCore PUBLIC include)
+target_compile_features(BidForgeCore PUBLIC cxx_std_17)
+set_target_properties(BidForgeCore PROPERTIES CXX_EXTENSIONS OFF)
+
 add_executable(BidForge
     src/main.cpp
 )
 
+target_link_libraries(BidForge PRIVATE BidForgeCore)
 target_compile_features(BidForge PRIVATE cxx_std_17)
 set_target_properties(BidForge PROPERTIES CXX_EXTENSIONS OFF)
