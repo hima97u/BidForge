@@ -21,6 +21,13 @@ target_link_libraries(BidForge PRIVATE BidForgeCore)
 target_compile_features(BidForge PRIVATE cxx_std_17)
 set_target_properties(BidForge PROPERTIES CXX_EXTENSIONS OFF)
 
+add_executable(BidForgeBench
+    bench/benchmark.cpp
+)
+target_link_libraries(BidForgeBench PRIVATE BidForgeCore)
+target_compile_features(BidForgeBench PRIVATE cxx_std_17)
+set_target_properties(BidForgeBench PROPERTIES CXX_EXTENSIONS OFF)
+
 if(BUILD_TESTING)
     set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
     FetchContent_Declare(

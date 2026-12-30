@@ -71,9 +71,14 @@ void Order::fill(Quantity quantity)
     remainingQuantity_ -= quantity;
 }
 
-void Order::setRemainingQuantity(Quantity quantity)
+void Order::reduceRemainingQuantity(Quantity newRemaining)
 {
-    remainingQuantity_ = quantity;
+    if (newRemaining > remainingQuantity_)
+    {
+        throw invalid_argument("Reduction cannot increase quantity");
+    }
+    initialQuantity_ -= remainingQuantity_ - newRemaining;
+    remainingQuantity_ = newRemaining;
 }
 
 OrderModify::OrderModify(OrderId order_id, Price new_price, Side new_side, Quantity new_quantity)
@@ -376,7 +381,7 @@ Trades BidForge::modifyOrder(const OrderModify& orderModify)
         orderModify.getNewPrice() == order->getPrice() &&
         orderModify.getNewQuantity() <= order->getRemainingQuantity())
     {
-        order->setRemainingQuantity(orderModify.getNewQuantity());
+        order->reduceRemainingQuantity(orderModify.getNewQuantity());
         return {};
     }
 

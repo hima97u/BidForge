@@ -60,7 +60,7 @@ public:
     Quantity getInitialQuantity() const;
     Quantity getRemainingQuantity() const;
     void fill(Quantity quantity);
-    void setRemainingQuantity(Quantity quantity);
+    void reduceRemainingQuantity(Quantity newRemaining);
 
 private:
     OrderId order_id_;
