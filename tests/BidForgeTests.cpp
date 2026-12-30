@@ -192,3 +192,93 @@ TEST(BidForgeTests, MarketOrderLargerThanBookDropsUnfilledQuantity)
     EXPECT_TRUE(infos.getBids().empty());
     EXPECT_TRUE(infos.getAsks().empty());
 }
+
+TEST(BidForgeTests, FillOrKillBuyChecksLiquidityWithinLimitBeforeMatching)
+{
+    BidForge book;
+    book.addOrder(std::make_shared<Order>(1, Side::Sell, 100, 5, OrderType::GoodTillCancel));
+    book.addOrder(std::make_shared<Order>(2, Side::Sell, 101, 5, OrderType::GoodTillCancel));
+
+    const Trades rejectedTrades = book.addOrder(
+        std::make_shared<Order>(3, Side::Buy, 101, 11, OrderType::FillOrKill));
+    const OrderBookLevelInfos afterRejectedOrder = book.getOrderInfos();
+
+    EXPECT_TRUE(rejectedTrades.empty());
+    EXPECT_EQ(book.size(), 2u);
+    ASSERT_EQ(afterRejectedOrder.getAsks().size(), 2u);
+    EXPECT_EQ(afterRejectedOrder.getAsks()[0].price_, 100);
+    EXPECT_EQ(afterRejectedOrder.getAsks()[0].quantity_, 5u);
+    EXPECT_EQ(afterRejectedOrder.getAsks()[1].price_, 101);
+    EXPECT_EQ(afterRejectedOrder.getAsks()[1].quantity_, 5u);
+
+    const Trades filledTrades = book.addOrder(
+        std::make_shared<Order>(4, Side::Buy, 101, 10, OrderType::FillOrKill));
+
+    ASSERT_EQ(filledTrades.size(), 2u);
+    EXPECT_EQ(filledTrades[0].getAskTrade().price_, 100);
+    EXPECT_EQ(filledTrades[0].getBidTrade().quantity_, 5u);
+    EXPECT_EQ(filledTrades[1].getAskTrade().price_, 101);
+    EXPECT_EQ(filledTrades[1].getBidTrade().quantity_, 5u);
+    EXPECT_EQ(book.size(), 0u);
+
+    BidForge limitedBook;
+    limitedBook.addOrder(
+        std::make_shared<Order>(5, Side::Sell, 100, 5, OrderType::GoodTillCancel));
+    limitedBook.addOrder(
+        std::make_shared<Order>(6, Side::Sell, 101, 5, OrderType::GoodTillCancel));
+
+    const Trades limitedTrades = limitedBook.addOrder(
+        std::make_shared<Order>(7, Side::Buy, 100, 6, OrderType::FillOrKill));
+    const OrderBookLevelInfos afterLimitReject = limitedBook.getOrderInfos();
+
+    EXPECT_TRUE(limitedTrades.empty());
+    EXPECT_EQ(limitedBook.size(), 2u);
+    ASSERT_EQ(afterLimitReject.getAsks().size(), 2u);
+    EXPECT_EQ(afterLimitReject.getAsks()[0].quantity_, 5u);
+    EXPECT_EQ(afterLimitReject.getAsks()[1].quantity_, 5u);
+}
+
+TEST(BidForgeTests, FillOrKillSellChecksLiquidityWithinLimitBeforeMatching)
+{
+    BidForge book;
+    book.addOrder(std::make_shared<Order>(1, Side::Buy, 101, 5, OrderType::GoodTillCancel));
+    book.addOrder(std::make_shared<Order>(2, Side::Buy, 100, 5, OrderType::GoodTillCancel));
+
+    const Trades rejectedTrades = book.addOrder(
+        std::make_shared<Order>(3, Side::Sell, 100, 11, OrderType::FillOrKill));
+    const OrderBookLevelInfos afterRejectedOrder = book.getOrderInfos();
+
+    EXPECT_TRUE(rejectedTrades.empty());
+    EXPECT_EQ(book.size(), 2u);
+    ASSERT_EQ(afterRejectedOrder.getBids().size(), 2u);
+    EXPECT_EQ(afterRejectedOrder.getBids()[0].price_, 101);
+    EXPECT_EQ(afterRejectedOrder.getBids()[0].quantity_, 5u);
+    EXPECT_EQ(afterRejectedOrder.getBids()[1].price_, 100);
+    EXPECT_EQ(afterRejectedOrder.getBids()[1].quantity_, 5u);
+
+    const Trades filledTrades = book.addOrder(
+        std::make_shared<Order>(4, Side::Sell, 100, 10, OrderType::FillOrKill));
+
+    ASSERT_EQ(filledTrades.size(), 2u);
+    EXPECT_EQ(filledTrades[0].getBidTrade().price_, 101);
+    EXPECT_EQ(filledTrades[0].getAskTrade().quantity_, 5u);
+    EXPECT_EQ(filledTrades[1].getBidTrade().price_, 100);
+    EXPECT_EQ(filledTrades[1].getAskTrade().quantity_, 5u);
+    EXPECT_EQ(book.size(), 0u);
+
+    BidForge limitedBook;
+    limitedBook.addOrder(
+        std::make_shared<Order>(5, Side::Buy, 101, 5, OrderType::GoodTillCancel));
+    limitedBook.addOrder(
+        std::make_shared<Order>(6, Side::Buy, 100, 5, OrderType::GoodTillCancel));
+
+    const Trades limitedTrades = limitedBook.addOrder(
+        std::make_shared<Order>(7, Side::Sell, 101, 6, OrderType::FillOrKill));
+    const OrderBookLevelInfos afterLimitReject = limitedBook.getOrderInfos();
+
+    EXPECT_TRUE(limitedTrades.empty());
+    EXPECT_EQ(limitedBook.size(), 2u);
+    ASSERT_EQ(afterLimitReject.getBids().size(), 2u);
+    EXPECT_EQ(afterLimitReject.getBids()[0].quantity_, 5u);
+    EXPECT_EQ(afterLimitReject.getBids()[1].quantity_, 5u);
+}

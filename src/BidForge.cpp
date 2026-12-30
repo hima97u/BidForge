@@ -157,6 +157,54 @@ bool BidForge::canMatch(Side side, Price price, OrderType orderType) const
     return false;
 }
 
+bool BidForge::canFullyMatch(Side side, Price limitPrice, Quantity quantity) const
+{
+    Quantity quantityNeeded = quantity;
+
+    if (side == Side::Buy)
+    {
+        for (const auto& [price, ordersAtPrice] : asks_)
+        {
+            if (price > limitPrice)
+            {
+                break;
+            }
+
+            for (const auto& restingOrder : ordersAtPrice)
+            {
+                const Quantity available = restingOrder->getRemainingQuantity();
+                if (available >= quantityNeeded)
+                {
+                    return true;
+                }
+                quantityNeeded -= available;
+            }
+        }
+    }
+    else if (side == Side::Sell)
+    {
+        for (const auto& [price, ordersAtPrice] : bids_)
+        {
+            if (price < limitPrice)
+            {
+                break;
+            }
+
+            for (const auto& restingOrder : ordersAtPrice)
+            {
+                const Quantity available = restingOrder->getRemainingQuantity();
+                if (available >= quantityNeeded)
+                {
+                    return true;
+                }
+                quantityNeeded -= available;
+            }
+        }
+    }
+
+    return false;
+}
+
 Trades BidForge::MatchOrders(const OrderPointer& incomingOrder)
 {
     Trades trades;
@@ -230,15 +278,21 @@ Trades BidForge::addOrder(OrderPointer order)
     }
 
     const bool fillAndKill = order->getOrderType() == OrderType::FillAndKill;
+    const bool fillOrKill = order->getOrderType() == OrderType::FillOrKill;
     const bool market = order->getOrderType() == OrderType::Market;
     if (fillAndKill &&
         !canMatch(order->getSide(), order->getPrice(), order->getOrderType()))
     {
         return {};
     }
+    if (fillOrKill &&
+        !canFullyMatch(order->getSide(), order->getPrice(), order->getRemainingQuantity()))
+    {
+        return {};
+    }
 
     Trades trades = MatchOrders(order);
-    if (!fillAndKill && !market && order->getRemainingQuantity() > 0)
+    if (!fillAndKill && !fillOrKill && !market && order->getRemainingQuantity() > 0)
     {
         if (order->getSide() == Side::Buy)
         {

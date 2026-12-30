@@ -13,6 +13,7 @@ enum class OrderType
 {
     GoodTillCancel,
     FillAndKill,
+    FillOrKill,
     Market
 };
 
@@ -126,6 +127,7 @@ private:
     std::unordered_map<OrderId, OrderEntry> orders_;
 
     bool canMatch(Side side, Price price, OrderType orderType) const;
+    bool canFullyMatch(Side side, Price limitPrice, Quantity quantity) const;
     Trades MatchOrders(const OrderPointer& incomingOrder);
 
 public:
